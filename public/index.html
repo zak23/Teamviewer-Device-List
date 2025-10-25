@@ -3,66 +3,261 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Device List</title>
+    <title>TeamViewer Device List</title>
     <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
-    <style>
-        body { font-family: Arial, sans-serif; margin: 20px; }
-        input { margin-bottom: 10px; padding: 5px; width: 300px; }
-        ul { list-style-type: none; padding: 0; }
-        li { padding: 5px 0; }
-        .online { color: green; }
-        .offline { color: red; }
-    </style>
+    <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<h1 class="text-center">Device List</h1>
-<input type="text" id="searchInput" placeholder="Search for devices..." class="form-control" onkeyup="filterDevices()">
-<ul id="deviceList" class="list-group"></ul>
-<footer class="text-center">
-    <p><a href="https://www.zakozbourne.com" class="text-reset" target="_blank">Zak Ozbourne</a></p>
+    <div class="container">
+        <h1>TeamViewer Device List</h1>
+        
+        <div class="search-container">
+            <input type="text" id="searchInput" placeholder="Search for devices..." class="form-control">
+            <button class="btn btn-primary" id="refreshButton">Refresh</button>
+        </div>
+        
+        <div id="errorContainer"></div>
+        <div id="refreshInfo" class="refresh-info" style="display: none;"></div>
+        
+        <div id="loadingIndicator" class="loading" style="display: none;">
+            <div class="spinner-border text-primary" role="status">
+                <span class="sr-only">Loading...</span>
+            </div>
+            <p>Loading devices...</p>
+        </div>
+        
+        <ul id="deviceList" class="list-group"></ul>
+        
+        <footer>
+            <p><a href="https://www.snappy-sites.com.au" target="_blank">Snappy Sites</a></p>
+        </footer>
+    </div>
 
-</footer>
+    <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@1.16.1/dist/umd/popper.min.js"></script>
+    <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
 
-<script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@popperjs/core@1.16.1/dist/umd/popper.min.js"></script>
-<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+    <script>
+        let devices = [];
+        let lastRefreshTime = null;
+        let currentQuery = '';
 
-<script>
-    async function fetchDevices() {
-        try {
-            const response = await fetch('/api/devices');
-            const devices = await response.json();
-            displayDevices(devices);
-        } catch (error) {
-            console.error('Error fetching devices:', error);
+        /**
+         * Fetches devices from the API
+         * @param {boolean} showLoading - Whether to show loading indicator
+         */
+        async function fetchDevices(showLoading = true) {
+            try {
+                if (showLoading) {
+                    showLoadingIndicator();
+                }
+                
+                const response = await fetch('/api/devices');
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                const data = await response.json();
+                devices = data;
+                lastRefreshTime = new Date();
+                
+                // Maintain active filter when new data arrives
+                displayDevices(getFilteredDevices(currentQuery));
+                hideLoadingIndicator();
+                hideError();
+                showRefreshInfo();
+                
+            } catch (error) {
+                console.error('Error fetching devices:', error);
+                hideLoadingIndicator();
+                showError(`Failed to load devices: ${error.message}`);
+            }
         }
-    }
 
-    function displayDevices(devices) {
-        const list = document.getElementById('deviceList');
-        list.innerHTML = '';
+        /**
+         * Refreshes devices and shows loading state
+         */
+        async function refreshDevices() {
+            try {
+                showLoadingIndicator();
+                
+                // Clear cache by calling refresh endpoint
+                const refreshResponse = await fetch('/api/refresh', {
+                    method: 'POST'
+                });
+                
+                if (!refreshResponse.ok) {
+                    throw new Error(`Refresh failed: ${refreshResponse.statusText}`);
+                }
+                
+                const refreshData = await refreshResponse.json();
+                
+                // Fetch fresh data
+                await fetchDevices(false);
+                
+                // Show success message
+                showRefreshInfo(`Cache refreshed successfully. ${refreshData.deviceCount} devices loaded.`);
+                
+            } catch (error) {
+                console.error('Error refreshing devices:', error);
+                hideLoadingIndicator();
+                showError(`Failed to refresh devices: ${error.message}`);
+            }
+        }
 
-        devices.forEach(device => {
-            const li = document.createElement('li');
-            const statusClass = device.online_state === 'Online' ? 'list-group-item-success' : 'list-group-item-danger';
-            li.className = `list-group-item ${statusClass}`;
-            li.textContent = `${device.alias}: ${device.online_state}`;
-            list.appendChild(li);
+        /**
+         * Displays devices in the list
+         * @param {Array} deviceList - Array of device objects
+         */
+        function displayDevices(deviceList) {
+            const list = document.getElementById('deviceList');
+            list.innerHTML = '';
+
+            if (deviceList.length === 0) {
+                list.innerHTML = '<li class="list-group-item text-center text-muted">No devices found</li>';
+                return;
+            }
+
+            deviceList.forEach(device => {
+                const li = document.createElement('li');
+                const isOnline = device.online_state === 'Online';
+                
+                li.className = `device-item ${isOnline ? 'online' : 'offline'}`;
+                
+                li.innerHTML = `
+                    <div class="device-info">
+                        <div class="device-alias">
+                            <span class="status-indicator ${isOnline ? 'online' : 'offline'}"></span>
+                            ${escapeHtml(device.alias || 'Unknown Device')}
+                        </div>
+                        <div class="device-status">${escapeHtml(device.online_state || 'Unknown')}</div>
+                        <div class="device-id">ID: ${escapeHtml(device.device_id || 'N/A')}</div>
+                    </div>
+                `;
+                
+                list.appendChild(li);
+            });
+        }
+
+        /**
+         * Returns devices filtered by the provided query
+         * @param {string} query
+         * @returns {Array}
+         */
+        function getFilteredDevices(query) {
+            const q = (query || '').trim().toLowerCase();
+            if (!q) return devices;
+
+            return devices.filter(d => {
+                const alias = (d.alias || '').toLowerCase();
+                const deviceId = (d.device_id || '').toLowerCase();
+                const tvId = String(d.teamviewer_id || '').toLowerCase();
+                const state = (d.online_state || '').toLowerCase();
+                return alias.includes(q) || deviceId.includes(q) || tvId.includes(q) || state.includes(q);
+            });
+        }
+
+        /**
+         * Filters devices based on search input
+         */
+        function filterDevices() {
+            currentQuery = document.getElementById('searchInput').value;
+            const filtered = getFilteredDevices(currentQuery);
+            displayDevices(filtered);
+        }
+
+        /**
+         * Escapes HTML to prevent XSS
+         * @param {string} text - Text to escape
+         * @returns {string} Escaped HTML
+         */
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        /**
+         * Shows loading indicator
+         */
+        function showLoadingIndicator() {
+            document.getElementById('loadingIndicator').style.display = 'block';
+        }
+
+        /**
+         * Hides loading indicator
+         */
+        function hideLoadingIndicator() {
+            document.getElementById('loadingIndicator').style.display = 'none';
+        }
+
+        /**
+         * Shows error message
+         * @param {string} message - Error message to display
+         */
+        function showError(message) {
+            const errorContainer = document.getElementById('errorContainer');
+            errorContainer.innerHTML = `
+                <div class="error">
+                    <strong>Error:</strong> ${escapeHtml(message)}
+                    <button class="btn btn-secondary btn-sm ml-2" id="dismissErrorButton">Dismiss</button>
+                </div>
+            `;
+            
+            // Add event listener to the dismiss button
+            const dismissButton = document.getElementById('dismissErrorButton');
+            if (dismissButton) {
+                dismissButton.addEventListener('click', hideError);
+            }
+        }
+
+        /**
+         * Hides error message
+         */
+        function hideError() {
+            document.getElementById('errorContainer').innerHTML = '';
+        }
+
+        /**
+         * Shows refresh information
+         * @param {string} message - Optional custom message
+         */
+        function showRefreshInfo(message) {
+            const refreshInfo = document.getElementById('refreshInfo');
+            if (message) {
+                refreshInfo.textContent = message;
+            } else if (lastRefreshTime) {
+                refreshInfo.textContent = `Last updated: ${lastRefreshTime.toLocaleString()}`;
+            }
+            refreshInfo.style.display = 'block';
+        }
+
+        /**
+         * Hides refresh information
+         */
+        function hideRefreshInfo() {
+            document.getElementById('refreshInfo').style.display = 'none';
+        }
+
+        // Auto-refresh every 5 minutes
+        setInterval(() => {
+            fetchDevices(false);
+        }, 300000);
+
+        // Fetch devices when the page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchDevices();
+            
+            // Set up real-time search
+            const searchInput = document.getElementById('searchInput');
+            searchInput.addEventListener('input', filterDevices);
+            searchInput.addEventListener('keyup', filterDevices);
+            
+            // Set up refresh button
+            const refreshButton = document.getElementById('refreshButton');
+            refreshButton.addEventListener('click', refreshDevices);
         });
-    }
-
-    function filterDevices() {
-        const input = document.getElementById('searchInput').value.toLowerCase();
-        const items = document.querySelectorAll('#deviceList li');
-
-        items.forEach(item => {
-            const text = item.textContent.toLowerCase();
-            item.style.display = text.includes(input) ? '' : 'none';
-        });
-    }
-
-    // Fetch devices when the page loads
-    fetchDevices();
-</script>
+    </script>
 </body>
 </html>
