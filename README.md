@@ -4,24 +4,55 @@ A modern, secure, and high-performance web application for monitoring TeamViewer
 
 ## 🚀 Features
 
-- **🔐 Enterprise Authentication**: Multi-user login system with role-based access control
-- **🛡️ Security Hardened**: Rate limiting, CSRF protection, account lockout, and audit logging
-- **📊 Real-time Device Monitoring**: View all TeamViewer devices with online/offline status
-- **🔍 Smart Sorting**: Offline devices appear first for easier troubleshooting
-- **⚡ Live Search**: Filter devices by name with real-time search
-- **💾 Performance Optimized**: In-memory caching with configurable TTL
-- **🔒 Security Features**: Comprehensive protection against common attacks
-- **📈 Health Monitoring**: Built-in health checks and status endpoints
-- **🔄 Auto-refresh**: Automatic data refresh every 5 minutes
-- **📱 Responsive Design**: Mobile-friendly interface with modern UI
-- **🐳 Docker Ready**: Production-ready containerization with health checks
+### 🔐 Enterprise Authentication & Security
+- **Multi-user Authentication**: SQLite-based user management with bcrypt password hashing
+- **Role-based Access Control**: Admin and viewer roles with different permissions
+- **Session Management**: Secure session storage with automatic timeout and refresh
+- **CSRF Protection**: Token-based protection against cross-site request forgery
+- **Rate Limiting**: Aggressive rate limiting on login attempts (5 attempts per 15 minutes)
+- **Account Lockout**: Automatic account lockout after failed attempts (30-minute cooldown)
+- **Audit Logging**: Comprehensive logging of all authentication events
+- **Brute Force Detection**: Detection and prevention of brute force attacks
+- **Security Headers**: Helmet.js protection with comprehensive security headers
+
+### 📊 Device Monitoring & Management
+- **Real-time Device Monitoring**: View all TeamViewer devices with online/offline status
+- **Smart Sorting**: Offline devices appear first for easier troubleshooting
+- **Live Search**: Filter devices by name, ID, or status with real-time search
+- **Device Statistics**: Real-time dashboard showing online/offline/total device counts
+- **Manual Refresh**: On-demand data refresh with cache invalidation
+- **Auto-refresh**: Automatic data refresh every 5 minutes
+
+### ⚡ Performance & Caching
+- **In-Memory Caching**: 60-second TTL (configurable) with cache hit/miss tracking
+- **Performance Optimization**: Efficient API data fetching with retry logic
+- **Retry Logic**: Exponential backoff for failed requests
+- **Compressed Responses**: Optimized data transfer
+- **Session Optimization**: Efficient session storage with automatic cleanup
+- **Database Indexing**: Optimized SQLite queries with proper indexing
+
+### 🎨 User Interface
+- **Modern Design**: Professional, responsive interface with Inter font family
+- **Mobile-friendly**: Responsive design that works on all devices
+- **Loading States**: Smooth loading indicators and error handling
+- **Feather Icons**: Beautiful, consistent iconography
+- **Dark/Light Theme**: Professional color scheme with CSS custom properties
+- **Accessibility**: WCAG compliant design patterns
+
+### 🐳 Docker & Deployment
+- **Production-ready**: Docker containerization with health checks
+- **Multi-environment**: Development and production Docker configurations
+- **Health Monitoring**: Built-in health checks and status endpoints
+- **Non-root Security**: Docker security best practices
+- **Update Scripts**: Automated deployment and update scripts
+- **Port Management**: Flexible port configuration (1236-1238)
 
 ## 📋 Prerequisites
 
-- Node.js 22+ (LTS)
-- Docker (for containerized deployment)
-- TeamViewer API Token with read permissions
-- **🔐 Authentication Setup**: Admin credentials for initial login
+- **Node.js 22+** (LTS) - Required for development
+- **Docker** (for containerized deployment)
+- **TeamViewer API Token** with read permissions
+- **Admin Credentials** for initial login setup
 
 ## 🛠️ Setup
 
@@ -91,15 +122,14 @@ The application will be available at `http://localhost:1236`.
 
 ## 🐳 Docker Deployment
 
-### Quick Start
+### Quick Start with Docker Compose
 
 ```bash
-# Build and run with Docker Compose
+# Production deployment
 docker-compose up -d
 
-# Or use the update script
-chmod +x update.sh
-./update.sh
+# Development deployment
+docker-compose --profile dev up -d
 ```
 
 ### Manual Docker Commands
@@ -117,12 +147,31 @@ docker run -d \
   teamviewer-devices
 ```
 
+### Automated Update Script
+
+Use the provided update script for seamless deployments:
+
+```bash
+# Make script executable
+chmod +x update.sh
+
+# Run update (pulls latest code, rebuilds, and restarts)
+./update.sh
+```
+
+### Port Configuration
+
+The application supports multiple port configurations:
+- **1236**: Default application port
+- **1237**: Development Docker port
+- **1238**: Production Docker port
+
 ## 🔧 API Endpoints
 
-### Authentication
-- `POST /api/auth/login` - User login
-- `POST /api/auth/logout` - User logout
-- `GET /api/auth/me` - Get current user info
+### Authentication Endpoints
+- `POST /api/auth/login` - User login with rate limiting
+- `POST /api/auth/logout` - User logout with session cleanup
+- `GET /api/auth/me` - Get current user information
 - `GET /api/auth/users` - Get all users (admin only)
 - `POST /api/auth/users` - Create new user (admin only)
 - `PUT /api/auth/users/:id` - Update user (admin only)
@@ -130,19 +179,23 @@ docker run -d \
 - `GET /api/auth/audit-logs` - Get security audit logs (admin only)
 - `GET /api/auth/security-stats` - Get security statistics (admin only)
 
-### Device Management (Requires Authentication)
-- `GET /api/devices` - Fetch all devices (with caching)
+### Device Management Endpoints (Requires Authentication)
+- `GET /api/devices` - Fetch all devices with caching
 - `POST /api/refresh` - Manually refresh device cache
 
-### System Monitoring
+### System Monitoring Endpoints
 - `GET /health` - Application health status
 - `GET /api/status` - Cache and API status information
+- `GET /api/test` - API routing test endpoint
 
-### Web Interface
+### Web Interface Routes
 - `GET /` - Main web interface (requires authentication)
 - `GET /login` - Login page
+- `GET /test` - UI test page
 
-## 🧪 Testing
+## 🧪 Testing & Development
+
+### Running Tests
 
 ```bash
 # Run all tests
@@ -155,7 +208,7 @@ npm run test:watch
 npm test -- --coverage
 ```
 
-## 🔍 Code Quality
+### Code Quality Tools
 
 ```bash
 # Lint code
@@ -166,6 +219,16 @@ npm run lint:fix
 
 # Format code
 npm run format
+```
+
+### Development Scripts
+
+```bash
+# Kill all Node.js processes (useful for development)
+./kill-server.sh
+
+# Kill all processes on specific ports
+./kill-all.sh
 ```
 
 ## 📊 Architecture
@@ -180,6 +243,12 @@ npm run format
                        │   In-Memory      │
                        │   Cache Layer    │
                        └──────────────────┘
+                              │
+                              ▼
+                       ┌──────────────────┐
+                       │   SQLite Auth    │
+                       │   Database       │
+                       └──────────────────┘
 ```
 
 ### Key Components
@@ -187,7 +256,10 @@ npm run format
 - **Express Server**: Main application server with security middleware
 - **TeamViewer Service**: API client with retry logic and error handling
 - **Cache Layer**: In-memory caching with TTL for performance
-- **Frontend**: Vanilla JavaScript with Bootstrap for responsive UI
+- **Authentication System**: SQLite-based user management with bcrypt
+- **Session Management**: File-based session storage with security features
+- **Frontend**: Vanilla JavaScript with modern CSS and Feather icons
+- **Security Middleware**: Rate limiting, CSRF protection, and audit logging
 
 ## 🔒 Security Features
 
@@ -196,6 +268,7 @@ npm run format
 - **👥 Role-based Access Control**: Admin and viewer roles with different permissions
 - **🔒 Session Management**: Secure session storage with automatic timeout and refresh
 - **🛡️ CSRF Protection**: Token-based protection against cross-site request forgery
+- **🍪 Secure Cookies**: HttpOnly, Secure, SameSite cookie configuration
 
 ### Attack Prevention
 - **⚡ Rate Limiting**: Aggressive rate limiting on login attempts (5 attempts per 15 minutes)
@@ -206,7 +279,6 @@ npm run format
 
 ### Security Headers & Protection
 - **🛡️ Helmet.js**: Comprehensive security headers protection
-- **🍪 Secure Cookies**: HttpOnly, Secure, SameSite cookie configuration
 - **🔐 Password Requirements**: Strong password policy enforcement
 - **🌐 CORS Configuration**: Controlled cross-origin access
 - **🧹 Input Sanitization**: XSS prevention and input validation
@@ -244,6 +316,9 @@ lsof -i :1236
 
 # Use different port
 PORT=8080 npm start
+
+# Kill processes on specific ports
+./kill-server.sh
 ```
 
 **3. Docker Issues**
@@ -253,6 +328,9 @@ docker logs teamviewer-devices
 
 # Check container health
 docker inspect teamviewer-devices | grep Health
+
+# Restart container
+docker restart teamviewer-devices
 ```
 
 **4. Cache Issues**
@@ -264,11 +342,24 @@ curl -X POST http://localhost:1236/api/refresh
 curl http://localhost:1236/api/status
 ```
 
+**5. Authentication Issues**
+```bash
+# Check session files
+ls -la sessions/
+
+# Clear all sessions
+rm -rf sessions/*
+
+# Check audit logs
+curl http://localhost:1236/api/auth/audit-logs
+```
+
 ### Logs and Monitoring
 
 - **Application Logs**: Structured JSON logging with Pino
 - **Health Endpoint**: `GET /health` for container health checks
 - **Status Endpoint**: `GET /api/status` for cache and API status
+- **Audit Logs**: `GET /api/auth/audit-logs` for security monitoring
 
 ## 🔄 API Token Rotation
 
@@ -287,6 +378,9 @@ docker inspect teamviewer-devices --format='{{.State.Health.Status}}'
 
 # Kubernetes readiness probe
 curl -f http://localhost:1236/health || exit 1
+
+# Application status
+curl http://localhost:1236/api/status
 ```
 
 ### Metrics Collection
@@ -296,6 +390,7 @@ The application exposes several metrics via the `/api/status` endpoint:
 - Last fetch timestamp
 - Device count
 - API configuration
+- Session information
 
 ## 🤝 Contributing
 
@@ -319,7 +414,17 @@ npm test
 
 # Lint code
 npm run lint:fix
+
+# Format code
+npm run format
 ```
+
+### Code Standards
+
+- **ESLint**: Standard configuration with custom rules
+- **Prettier**: Code formatting
+- **Jest**: Testing framework
+- **Husky**: Git hooks for quality assurance
 
 ## 📄 License
 
@@ -345,9 +450,17 @@ For issues and questions:
 - ✅ **🐳 Docker Security**: Non-root containers with security best practices
 - ✅ **📱 Enhanced UI**: Modern login page and user interface improvements
 - ✅ **📚 Comprehensive Documentation**: Detailed security and setup documentation
-- ✅ **🔧 UX Fix**: Removed password strength validation from login screen (password validation only applies to registration/password changes)
+- ✅ **🔧 UX Improvements**: Removed password strength validation from login screen
+- ✅ **⚡ Development Tools**: Added kill scripts and update automation
+- ✅ **🎨 Professional Design**: Modern CSS with Inter font and Feather icons
+- ✅ **📊 Real-time Dashboard**: Device statistics and status monitoring
+- ✅ **🔍 Advanced Search**: Multi-field search with real-time filtering
 
 ### v1.0.0 (Legacy)
 - Basic device listing functionality
 - Simple web interface
 - Basic Docker support
+
+---
+
+**🏆 Built with enterprise-grade security and performance in mind. Ready for production deployment.**
