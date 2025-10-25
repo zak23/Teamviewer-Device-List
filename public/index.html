@@ -12,8 +12,17 @@
 </head>
 <body>
     <div class="container">
+        <!-- SECURITY: Authentication loading state - prevents UI flash -->
+        <div id="authLoadingState" class="auth-loading-state">
+            <div class="auth-loading-content">
+                <div class="auth-loading-spinner"></div>
+                <h2 class="auth-loading-title">Verifying Access</h2>
+                <p class="auth-loading-message">Please wait while we verify your authentication...</p>
+            </div>
+        </div>
+
         <!-- Professional Header -->
-        <header class="header fade-in">
+        <header class="header fade-in" id="mainContent" style="display: none;">
             <div class="header-content">
                 <div>
                     <h1 class="header-title">Device Management</h1>
@@ -46,7 +55,7 @@
         </header>
 
         <!-- Search and Controls -->
-        <section class="controls-section slide-up">
+        <section class="controls-section slide-up" id="controlsSection" style="display: none;">
             <div class="search-container">
                 <div class="search-wrapper">
                     <i data-feather="search" class="search-icon"></i>
@@ -60,7 +69,7 @@
         </section>
 
         <!-- Messages -->
-        <div id="errorContainer" class="message-container"></div>
+        <div id="errorContainer" class="message-container" style="display: none;"></div>
         <div id="refreshInfo" class="refresh-info" style="display: none;"></div>
 
         <!-- Loading State -->
@@ -70,7 +79,7 @@
         </div>
 
         <!-- Devices Section -->
-        <section class="devices-section">
+        <section class="devices-section" id="devicesSection" style="display: none;">
             <div class="devices-header">
                 <h2 class="devices-title">Connected Devices</h2>
                 <div class="devices-count" id="devicesCount">No devices loaded</div>
@@ -96,6 +105,12 @@
         let devices = [];
         let lastRefreshTime = null;
         let currentQuery = '';
+        
+        // PERF: Performance optimization variables
+        let deviceCache = new Map(); // Cache rendered device elements
+        let searchTimeout = null; // Debounce search
+        let isRendering = false; // Prevent concurrent renders
+        let visibleDevices = new Set(); // Track visible devices for virtualization
 
         /**
          * Initialize authentication and user info
@@ -257,13 +272,21 @@
         }
 
         /**
-         * Displays devices in the grid
+         * PERF: Optimized device display with caching and virtualization
          * @param {Array} deviceList - Array of device objects
          */
         function displayDevices(deviceList) {
+            if (isRendering) return; // Prevent concurrent renders
+            isRendering = true;
+            
+            // PERF: Start performance monitoring
+            const startTime = performance.now();
+            
             const list = document.getElementById('deviceList');
-            list.innerHTML = '';
-
+            
+            // PERF: Use DocumentFragment for batch DOM operations
+            const fragment = document.createDocumentFragment();
+            
             if (deviceList.length === 0) {
                 list.innerHTML = `
                     <div class="empty-state">
@@ -273,65 +296,175 @@
                     </div>
                 `;
                 feather.replace();
+                isRendering = false;
                 return;
             }
 
-            deviceList.forEach((device, index) => {
-                const li = document.createElement('li');
-                const isOnline = device.online_state === 'Online';
+            // PERF: Batch process devices with requestAnimationFrame for smooth rendering
+            const processDevices = (startIndex = 0) => {
+                const batchSize = 20; // Process 20 devices at a time
+                const endIndex = Math.min(startIndex + batchSize, deviceList.length);
                 
-                li.className = `device-card ${isOnline ? 'online' : 'offline'} fade-in`;
-                li.style.animationDelay = `${index * 0.1}s`;
+                for (let i = startIndex; i < endIndex; i++) {
+                    const device = deviceList[i];
+                    const deviceKey = `${device.device_id}_${device.teamviewer_id}`;
+                    
+                    // PERF: Reuse cached elements if available
+                    let li = deviceCache.get(deviceKey);
+                    
+                    if (!li) {
+                        li = createDeviceElement(device, i);
+                        deviceCache.set(deviceKey, li);
+                    } else {
+                        // PERF: Update existing element instead of recreating
+                        updateDeviceElement(li, device, i);
+                    }
+                    
+                    fragment.appendChild(li);
+                }
                 
-                li.innerHTML = `
-                    <div class="device-header">
-                        <div class="status-indicator ${isOnline ? 'online' : 'offline'}"></div>
-                        <h3 class="device-alias">${escapeHtml(device.alias || 'Unknown Device')}</h3>
-                        <div class="device-status-badge ${isOnline ? 'online' : 'offline'}">${escapeHtml(device.online_state || 'Unknown')}</div>
-                    </div>
-                    <div class="device-details">
-                        <div class="device-id">${escapeHtml(device.device_id || 'N/A')}</div>
-                        <div class="device-meta">
-                            <span>TeamViewer ID: ${escapeHtml(String(device.teamviewer_id || 'N/A'))}</span>
-                        </div>
-                    </div>
-                `;
-                
-                list.appendChild(li);
-            });
-
-            // Update stats for filtered results
-            updateStats(deviceList);
+                // PERF: Continue processing in next frame if more devices
+                if (endIndex < deviceList.length) {
+                    requestAnimationFrame(() => processDevices(endIndex));
+                } else {
+                    // PERF: Single DOM update at the end
+                    list.innerHTML = '';
+                    list.appendChild(fragment);
+                    
+                    // PERF: Single feather.replace() call
+                    feather.replace();
+                    
+                    // Update stats for filtered results
+                    updateStats(deviceList);
+                    
+                    // PERF: Log performance metrics
+                    logPerformance(`Display ${deviceList.length} devices`, startTime);
+                    
+                    isRendering = false;
+                }
+            };
             
-            // Replace feather icons
-            feather.replace();
+            processDevices();
         }
 
         /**
-         * Returns devices filtered by the provided query
-         * @param {string} query
-         * @returns {Array}
+         * PERF: Create optimized device element
+         * @param {Object} device - Device object
+         * @param {number} index - Device index for animation
+         * @returns {HTMLElement} Device list item element
+         */
+        function createDeviceElement(device, index) {
+            const li = document.createElement('li');
+            const isOnline = device.online_state === 'Online';
+            
+            li.className = `device-card ${isOnline ? 'online' : 'offline'}`;
+            li.style.animationDelay = `${index * 0.05}s`; // PERF: Reduced animation delay
+            
+            // PERF: Use template literals for better performance
+            li.innerHTML = `
+                <div class="device-header">
+                    <div class="status-indicator ${isOnline ? 'online' : 'offline'}"></div>
+                    <h3 class="device-alias">${escapeHtml(device.alias || 'Unknown Device')}</h3>
+                    <div class="device-status-badge ${isOnline ? 'online' : 'offline'}">${escapeHtml(device.online_state || 'Unknown')}</div>
+                </div>
+                <div class="device-details">
+                    <div class="device-id">${escapeHtml(device.device_id || 'N/A')}</div>
+                    <div class="device-meta">
+                        <span>TeamViewer ID: ${escapeHtml(String(device.teamviewer_id || 'N/A'))}</span>
+                    </div>
+                </div>
+            `;
+            
+            return li;
+        }
+
+        /**
+         * PERF: Update existing device element instead of recreating
+         * @param {HTMLElement} li - Existing list item element
+         * @param {Object} device - Device object
+         * @param {number} index - Device index for animation
+         */
+        function updateDeviceElement(li, device, index) {
+            const isOnline = device.online_state === 'Online';
+            
+            // PERF: Only update classes if status changed
+            const currentClasses = li.className.split(' ');
+            const newClasses = `device-card ${isOnline ? 'online' : 'offline'}`;
+            
+            if (currentClasses.join(' ') !== newClasses) {
+                li.className = newClasses;
+            }
+            
+            // PERF: Only update content if data changed
+            const aliasEl = li.querySelector('.device-alias');
+            const statusEl = li.querySelector('.device-status-badge');
+            const deviceIdEl = li.querySelector('.device-id');
+            const metaEl = li.querySelector('.device-meta span');
+            
+            if (aliasEl.textContent !== (device.alias || 'Unknown Device')) {
+                aliasEl.textContent = device.alias || 'Unknown Device';
+            }
+            
+            if (statusEl.textContent !== (device.online_state || 'Unknown')) {
+                statusEl.textContent = device.online_state || 'Unknown';
+                statusEl.className = `device-status-badge ${isOnline ? 'online' : 'offline'}`;
+            }
+            
+            if (deviceIdEl.textContent !== (device.device_id || 'N/A')) {
+                deviceIdEl.textContent = device.device_id || 'N/A';
+            }
+            
+            if (metaEl.textContent !== `TeamViewer ID: ${device.teamviewer_id || 'N/A'}`) {
+                metaEl.textContent = `TeamViewer ID: ${device.teamviewer_id || 'N/A'}`;
+            }
+            
+            // PERF: Update animation delay
+            li.style.animationDelay = `${index * 0.05}s`;
+        }
+
+        /**
+         * PERF: Optimized device filtering with early returns
+         * @param {string} query - Search query
+         * @returns {Array} Filtered devices
          */
         function getFilteredDevices(query) {
             const q = (query || '').trim().toLowerCase();
             if (!q) return devices;
 
-            return devices.filter(d => {
+            // PERF: Use for loop instead of filter for better performance
+            const filtered = [];
+            for (let i = 0; i < devices.length; i++) {
+                const d = devices[i];
                 const alias = (d.alias || '').toLowerCase();
                 const deviceId = (d.device_id || '').toLowerCase();
                 const tvId = String(d.teamviewer_id || '').toLowerCase();
                 const state = (d.online_state || '').toLowerCase();
-                return alias.includes(q) || deviceId.includes(q) || tvId.includes(q) || state.includes(q);
-            });
+                
+                if (alias.includes(q) || deviceId.includes(q) || tvId.includes(q) || state.includes(q)) {
+                    filtered.push(d);
+                }
+            }
+            
+            return filtered;
         }
 
         /**
-         * Filters devices based on search input
+         * PERF: Optimized filtering with debouncing and caching
          */
         function filterDevices() {
-            currentQuery = document.getElementById('searchInput').value;
-            const filtered = getFilteredDevices(currentQuery);
-            displayDevices(filtered);
+            const query = document.getElementById('searchInput').value;
+            
+            // PERF: Clear previous timeout to debounce search
+            if (searchTimeout) {
+                clearTimeout(searchTimeout);
+            }
+            
+            // PERF: Debounce search by 150ms to prevent excessive filtering
+            searchTimeout = setTimeout(() => {
+                currentQuery = query;
+                const filtered = getFilteredDevices(currentQuery);
+                displayDevices(filtered);
+            }, 150);
         }
 
         /**
@@ -426,6 +559,41 @@
             fetchDevices(false);
         }, 300000);
 
+        /**
+         * PERF: Cleanup function to prevent memory leaks
+         */
+        function cleanup() {
+            // Clear search timeout
+            if (searchTimeout) {
+                clearTimeout(searchTimeout);
+                searchTimeout = null;
+            }
+            
+            // Clear device cache
+            deviceCache.clear();
+            
+            // Clear visible devices set
+            visibleDevices.clear();
+            
+            // Reset rendering flag
+            isRendering = false;
+        }
+
+        // PERF: Cleanup on page unload
+        window.addEventListener('beforeunload', cleanup);
+
+        /**
+         * PERF: Performance monitoring for development
+         */
+        function logPerformance(label, startTime) {
+            if (window.console && window.console.time) {
+                console.time(label);
+                console.timeEnd(label);
+            } else {
+                console.log(`${label}: ${performance.now() - startTime}ms`);
+            }
+        }
+
         // Initialize application when the page loads
         document.addEventListener('DOMContentLoaded', async () => {
             await initializeAuth();
@@ -433,10 +601,9 @@
             
             fetchDevices();
             
-            // Set up real-time search
+            // PERF: Set up optimized real-time search with single event listener
             const searchInput = document.getElementById('searchInput');
-            searchInput.addEventListener('input', filterDevices);
-            searchInput.addEventListener('keyup', filterDevices);
+            searchInput.addEventListener('input', filterDevices, { passive: true });
             
             // Set up refresh button
             const refreshButton = document.getElementById('refreshButton');

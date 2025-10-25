@@ -327,6 +327,9 @@ body {
   list-style: none;
   padding: 0;
   margin: 0;
+  /* PERF: Enable hardware acceleration for smooth scrolling */
+  transform: translateZ(0);
+  will-change: transform;
 }
 
 .device-card {
@@ -334,10 +337,14 @@ body {
   border: 1px solid var(--border-light);
   border-radius: var(--radius-lg);
   padding: var(--spacing-xl);
-  transition: all var(--transition-normal);
+  /* PERF: Optimize transitions for better performance */
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast), border-color var(--transition-fast);
   position: relative;
   overflow: hidden;
   box-shadow: var(--shadow-sm);
+  /* PERF: Enable hardware acceleration */
+  transform: translateZ(0);
+  will-change: transform, box-shadow;
 }
 
 .device-card::before {
@@ -348,7 +355,10 @@ body {
   right: 0;
   height: 4px;
   background: var(--border-light);
-  transition: all var(--transition-normal);
+  /* PERF: Optimize transition for better performance */
+  transition: height var(--transition-fast);
+  /* PERF: Enable hardware acceleration */
+  transform: translateZ(0);
 }
 
 .device-card.online::before {
