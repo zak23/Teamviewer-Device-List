@@ -345,6 +345,7 @@ For issues and questions:
 - ✅ **🐳 Docker Security**: Non-root containers with security best practices
 - ✅ **📱 Enhanced UI**: Modern login page and user interface improvements
 - ✅ **📚 Comprehensive Documentation**: Detailed security and setup documentation
+- ✅ **🔧 UX Fix**: Removed password strength validation from login screen (password validation only applies to registration/password changes)
 
 ### v1.0.0 (Legacy)
 - Basic device listing functionality

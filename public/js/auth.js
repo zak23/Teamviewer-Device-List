@@ -20,14 +20,9 @@ document.addEventListener('DOMContentLoaded', function() {
  */
 function initializeLoginForm() {
     const loginForm = document.getElementById('loginForm');
-    const passwordInput = document.getElementById('password');
     
     if (loginForm) {
         loginForm.addEventListener('submit', handleLogin);
-    }
-    
-    if (passwordInput) {
-        passwordInput.addEventListener('input', validatePasswordStrength);
     }
 }
 
