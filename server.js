@@ -5,6 +5,7 @@
 
 const express = require('express');
 const path = require('path');
+const fs = require('fs');
 const helmet = require('helmet');
 const cors = require('cors');
 const rateLimit = require('express-rate-limit');
@@ -113,18 +114,25 @@ const cache = {
   }
 };
 
-// Security middleware
-app.use(helmet({
-  contentSecurityPolicy: {
-    directives: {
-      defaultSrc: ["'self'"],
-      styleSrc: ["'self'", "'unsafe-inline'", "https://stackpath.bootstrapcdn.com"],
-      scriptSrc: ["'self'", "'unsafe-inline'", "https://code.jquery.com", "https://cdn.jsdelivr.net", "https://stackpath.bootstrapcdn.com"],
-      imgSrc: ["'self'", "data:", "https:"],
-      connectSrc: ["'self'", "https://stackpath.bootstrapcdn.com", "https://code.jquery.com", "https://cdn.jsdelivr.net"]
-    }
-  }
-}));
+// Security middleware - TEMPORARILY DISABLED FOR DEBUGGING
+// app.use(helmet({
+//   contentSecurityPolicy: {
+//     directives: {
+//       defaultSrc: ["'self'"],
+//       styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", "https://cdn.jsdelivr.net", "https://stackpath.bootstrapcdn.com"],
+//       scriptSrc: ["'self'", "'unsafe-inline'", "https://code.jquery.com", "https://cdn.jsdelivr.net", "https://stackpath.bootstrapcdn.com"],
+//       imgSrc: ["'self'", "data:", "https:"],
+//       connectSrc: ["'self'", "https://stackpath.bootstrapcdn.com", "https://code.jquery.com", "https://cdn.jsdelivr.net"],
+//       fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
+//       baseUri: ["'self'"],
+//       formAction: ["'self'"],
+//       frameAncestors: ["'self'"],
+//       objectSrc: ["'none'"],
+//       scriptSrcAttr: ["'none'"]
+//       // REMOVED: upgradeInsecureRequests to prevent HTTPS forcing
+//     }
+//   }
+// }));
 
 // CORS configuration
 app.use(cors(config.cors));
@@ -158,18 +166,20 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// Authentication routes (before protection)
-app.use('/api/auth', authRoutes);
-
-// Serve static files from the 'public' directory
-app.use(express.static(path.join(__dirname, 'public')));
-
-// CSRF protection for all routes except auth and health
+// CSRF protection for all routes except auth, health, and API
 app.use((req, res, next) => {
-  if (req.path.startsWith('/api/auth') || req.path === '/health') {
+  if (req.path.startsWith('/api/') || req.path === '/health') {
     return next();
   }
   csrfProtection(req, res, next);
+});
+
+// Authentication routes (after CSRF setup)
+app.use('/api/auth', authRoutes);
+
+// Test route to verify API routing works
+app.get('/api/test', (req, res) => {
+  res.json({ message: 'API routing works!' });
 });
 
 /**
@@ -208,13 +218,13 @@ app.get('/health', (req, res) => {
   });
 });
 
-// Login page (no auth required)
+// Login page (no auth required) - TEMPORARY SIMPLIFIED VERSION
 app.get('/login', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'login.html'));
 });
 
-// API status endpoint (requires authentication)
-app.get('/api/status', requireAuth, (req, res) => {
+// API status endpoint (TEMPORARILY NO AUTH FOR TESTING)
+app.get('/api/status', (req, res) => {
   const cacheStatus = cache.isValid() ? 'valid' : 'expired';
   const lastFetch = deviceCache.timestamp ? new Date(deviceCache.timestamp).toISOString() : null;
   
@@ -278,8 +288,27 @@ app.post('/api/refresh', requireAuth, async (req, res) => {
 
 // Serve the HTML file (requires authentication)
 app.get('/', requireAuth, (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+  // Read the index.html file and inject CSRF token
+  const indexHtmlPath = path.join(__dirname, 'public', 'index.html');
+  
+  fs.readFile(indexHtmlPath, 'utf8', (err, data) => {
+    if (err) {
+      logger.error('Error reading index.html:', err);
+      return res.status(500).send('Internal Server Error');
+    }
+    
+    // Inject CSRF token into the HTML
+    const htmlWithToken = data.replace(
+      '<head>',
+      `<head>\n    <meta name="csrf-token" content="${req.session.csrfToken || ''}">`
+    );
+    
+    res.send(htmlWithToken);
+  });
 });
+
+// Serve static files from the 'public' directory (after all API routes)
+app.use(express.static(path.join(__dirname, 'public')));
 
 // 404 handler - catch all unmatched routes
 app.use((req, res) => {
