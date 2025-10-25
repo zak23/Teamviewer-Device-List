@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Professional UI Test</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/feather-icons@4.29.0/dist/feather.min.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Professional Header -->
+        <header class="header fade-in">
+            <div class="header-content">
+                <div>
+                    <h1 class="header-title">Device Management</h1>
+                    <p class="header-subtitle">TeamViewer Remote Access Control</p>
+                </div>
+                <div class="header-actions">
+                    <div class="user-info">
+                        <span class="user-text">admin (Administrator)</span>
+                        <button class="btn btn-secondary btn-sm">
+                            <i data-feather="log-out"></i>
+                            Logout
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="stats-dashboard">
+                <div class="stat-card">
+                    <div class="stat-number online">12</div>
+                    <div class="stat-label">Online</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number offline">3</div>
+                    <div class="stat-label">Offline</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number">15</div>
+                    <div class="stat-label">Total</div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Search and Controls -->
+        <section class="controls-section slide-up">
+            <div class="search-container">
+                <div class="search-wrapper">
+                    <i data-feather="search" class="search-icon"></i>
+                    <input type="text" id="searchInput" placeholder="Search devices by name, ID, or status...">
+                </div>
+                <button class="btn btn-primary" id="refreshButton">
+                    <i data-feather="refresh-cw"></i>
+                    Refresh Data
+                </button>
+            </div>
+        </section>
+
+        <!-- Devices Section -->
+        <section class="devices-section">
+            <div class="devices-header">
+                <h2 class="devices-title">Connected Devices</h2>
+                <div class="devices-count">15 devices</div>
+            </div>
+            <ul class="devices-grid">
+                <li class="device-card online fade-in">
+                    <div class="device-header">
+                        <div class="status-indicator online"></div>
+                        <h3 class="device-alias">Office Printer HP</h3>
+                        <div class="device-status-badge online">Online</div>
+                    </div>
+                    <div class="device-details">
+                        <div class="device-id">DEV-001</div>
+                        <div class="device-meta">
+                            <span>TeamViewer ID: 123456789</span>
+                        </div>
+                    </div>
+                </li>
+                <li class="device-card online fade-in">
+                    <div class="device-header">
+                        <div class="status-indicator online"></div>
+                        <h3 class="device-alias">Reception Computer</h3>
+                        <div class="device-status-badge online">Online</div>
+                    </div>
+                    <div class="device-details">
+                        <div class="device-id">DEV-002</div>
+                        <div class="device-meta">
+                            <span>TeamViewer ID: 987654321</span>
+                        </div>
+                    </div>
+                </li>
+                <li class="device-card offline fade-in">
+                    <div class="device-header">
+                        <div class="status-indicator offline"></div>
+                        <h3 class="device-alias">Server Room Terminal</h3>
+                        <div class="device-status-badge offline">Offline</div>
+                    </div>
+                    <div class="device-details">
+                        <div class="device-id">DEV-003</div>
+                        <div class="device-meta">
+                            <span>TeamViewer ID: 456789123</span>
+                        </div>
+                    </div>
+                </li>
+                <li class="device-card online fade-in">
+                    <div class="device-header">
+                        <div class="status-indicator online"></div>
+                        <h3 class="device-alias">Conference Room Display</h3>
+                        <div class="device-status-badge online">Online</div>
+                    </div>
+                    <div class="device-details">
+                        <div class="device-id">DEV-004</div>
+                        <div class="device-meta">
+                            <span>TeamViewer ID: 789123456</span>
+                        </div>
+                    </div>
+                </li>
+            </ul>
+        </section>
+
+        <!-- Professional Footer -->
+        <footer class="footer">
+            <div class="footer-content">
+                <span>Powered by</span>
+                <a href="https://www.snappy-sites.com.au" target="_blank">Snappy Sites</a>
+                <span>•</span>
+                <span>Enterprise Device Management</span>
+            </div>
+        </footer>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/feather-icons@4.29.0/dist/feather.min.js"></script>
+    <script>
+        feather.replace();
+    </script>
+</body>
+</html>

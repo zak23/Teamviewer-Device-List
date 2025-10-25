@@ -5,7 +5,7 @@ services:
     build: .
     container_name: teamviewer-devices
     ports:
-      - "1236:1236"
+      - "1238:1238"
     environment:
       - NODE_ENV=production
     env_file:

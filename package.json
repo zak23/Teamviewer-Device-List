@@ -12,18 +12,29 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write ."
   },
-  "keywords": ["teamviewer", "device-management", "monitoring", "dashboard"],
+  "keywords": [
+    "teamviewer",
+    "device-management",
+    "monitoring",
+    "dashboard"
+  ],
   "author": "Zak Ozbourne",
   "license": "ISC",
   "dependencies": {
     "axios": "^1.7.7",
+    "bcrypt": "^6.0.0",
+    "better-sqlite3": "^12.4.1",
+    "connect-sqlite3": "^0.9.16",
     "cors": "^2.8.5",
+    "csurf": "^1.11.0",
     "dotenv": "^16.4.5",
     "express": "^5.0.0",
     "express-rate-limit": "^7.4.1",
+    "express-session": "^1.18.2",
     "helmet": "^8.0.0",
     "pino": "^9.5.0",
-    "pino-pretty": "^11.2.2"
+    "pino-pretty": "^11.2.2",
+    "session-file-store": "^1.5.0"
   },
   "devDependencies": {
     "eslint": "^8.57.0",

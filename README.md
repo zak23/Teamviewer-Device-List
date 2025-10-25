@@ -1,24 +1,27 @@
 # TeamViewer Device Management Web Application
 
-A modern, secure, and high-performance web application for monitoring TeamViewer devices with real-time status updates, caching, and comprehensive error handling.
+A modern, secure, and high-performance web application for monitoring TeamViewer devices with enterprise-grade authentication, real-time status updates, caching, and comprehensive security features.
 
 ## 🚀 Features
 
-- **Real-time Device Monitoring**: View all TeamViewer devices with online/offline status
-- **Smart Sorting**: Offline devices appear first for easier troubleshooting
-- **Live Search**: Filter devices by name with real-time search
-- **Performance Optimized**: In-memory caching with configurable TTL
-- **Security Hardened**: Rate limiting, CORS protection, and security headers
-- **Health Monitoring**: Built-in health checks and status endpoints
-- **Auto-refresh**: Automatic data refresh every 5 minutes
-- **Responsive Design**: Mobile-friendly interface with modern UI
-- **Docker Ready**: Production-ready containerization with health checks
+- **🔐 Enterprise Authentication**: Multi-user login system with role-based access control
+- **🛡️ Security Hardened**: Rate limiting, CSRF protection, account lockout, and audit logging
+- **📊 Real-time Device Monitoring**: View all TeamViewer devices with online/offline status
+- **🔍 Smart Sorting**: Offline devices appear first for easier troubleshooting
+- **⚡ Live Search**: Filter devices by name with real-time search
+- **💾 Performance Optimized**: In-memory caching with configurable TTL
+- **🔒 Security Features**: Comprehensive protection against common attacks
+- **📈 Health Monitoring**: Built-in health checks and status endpoints
+- **🔄 Auto-refresh**: Automatic data refresh every 5 minutes
+- **📱 Responsive Design**: Mobile-friendly interface with modern UI
+- **🐳 Docker Ready**: Production-ready containerization with health checks
 
 ## 📋 Prerequisites
 
 - Node.js 22+ (LTS)
 - Docker (for containerized deployment)
 - TeamViewer API Token with read permissions
+- **🔐 Authentication Setup**: Admin credentials for initial login
 
 ## 🛠️ Setup
 
@@ -57,6 +60,19 @@ CACHE_TTL=60
 # Optional: Rate Limiting
 RATE_LIMIT_WINDOW_MS=900000
 RATE_LIMIT_MAX_REQUESTS=100
+
+# 🔐 Authentication Configuration (REQUIRED)
+SESSION_SECRET=your_64_character_random_string_here
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=YourSecurePassword123!
+SESSION_TIMEOUT_MINUTES=30
+MAX_SESSION_AGE_HOURS=24
+
+# 🛡️ Security Settings
+LOGIN_RATE_LIMIT_ATTEMPTS=5
+LOGIN_RATE_LIMIT_WINDOW_MS=900000
+ACCOUNT_LOCKOUT_ATTEMPTS=5
+ACCOUNT_LOCKOUT_DURATION_MINUTES=30
 ```
 
 ### 4. Start the Application
@@ -70,6 +86,8 @@ npm start
 ```
 
 The application will be available at `http://localhost:1236`.
+
+**🔐 First Login**: Use the admin credentials from your `.env` file to log in.
 
 ## 🐳 Docker Deployment
 
@@ -101,19 +119,28 @@ docker run -d \
 
 ## 🔧 API Endpoints
 
-### Device Management
+### Authentication
+- `POST /api/auth/login` - User login
+- `POST /api/auth/logout` - User logout
+- `GET /api/auth/me` - Get current user info
+- `GET /api/auth/users` - Get all users (admin only)
+- `POST /api/auth/users` - Create new user (admin only)
+- `PUT /api/auth/users/:id` - Update user (admin only)
+- `DELETE /api/auth/users/:id` - Delete user (admin only)
+- `GET /api/auth/audit-logs` - Get security audit logs (admin only)
+- `GET /api/auth/security-stats` - Get security statistics (admin only)
 
+### Device Management (Requires Authentication)
 - `GET /api/devices` - Fetch all devices (with caching)
 - `POST /api/refresh` - Manually refresh device cache
 
 ### System Monitoring
-
 - `GET /health` - Application health status
 - `GET /api/status` - Cache and API status information
 
 ### Web Interface
-
-- `GET /` - Main web interface
+- `GET /` - Main web interface (requires authentication)
+- `GET /login` - Login page
 
 ## 🧪 Testing
 
@@ -164,20 +191,37 @@ npm run format
 
 ## 🔒 Security Features
 
-- **Helmet.js**: Security headers protection
-- **Rate Limiting**: Prevents API abuse
-- **CORS Configuration**: Controlled cross-origin access
-- **Input Sanitization**: XSS prevention
-- **Environment Variables**: Secure credential management
-- **Non-root Container**: Docker security best practices
+### Authentication & Authorization
+- **🔐 Multi-user Authentication**: SQLite-based user management with bcrypt password hashing
+- **👥 Role-based Access Control**: Admin and viewer roles with different permissions
+- **🔒 Session Management**: Secure session storage with automatic timeout and refresh
+- **🛡️ CSRF Protection**: Token-based protection against cross-site request forgery
+
+### Attack Prevention
+- **⚡ Rate Limiting**: Aggressive rate limiting on login attempts (5 attempts per 15 minutes)
+- **🔒 Account Lockout**: Automatic account lockout after failed attempts (30-minute cooldown)
+- **📊 Audit Logging**: Comprehensive logging of all authentication events
+- **🚨 Brute Force Detection**: Detection and prevention of brute force attacks
+- **🔍 Suspicious Activity Monitoring**: Real-time monitoring of suspicious login patterns
+
+### Security Headers & Protection
+- **🛡️ Helmet.js**: Comprehensive security headers protection
+- **🍪 Secure Cookies**: HttpOnly, Secure, SameSite cookie configuration
+- **🔐 Password Requirements**: Strong password policy enforcement
+- **🌐 CORS Configuration**: Controlled cross-origin access
+- **🧹 Input Sanitization**: XSS prevention and input validation
+- **🔑 Environment Variables**: Secure credential management
+- **🐳 Non-root Container**: Docker security best practices
 
 ## ⚡ Performance Features
 
-- **In-Memory Caching**: 60-second TTL (configurable)
-- **Pagination Handling**: Efficient API data fetching
-- **Retry Logic**: Exponential backoff for failed requests
-- **Compressed Responses**: Optimized data transfer
-- **Health Checks**: Container monitoring
+- **💾 In-Memory Caching**: 60-second TTL (configurable) with cache hit/miss tracking
+- **🔄 Pagination Handling**: Efficient API data fetching with retry logic
+- **⚡ Retry Logic**: Exponential backoff for failed requests
+- **📦 Compressed Responses**: Optimized data transfer
+- **🏥 Health Checks**: Container monitoring with detailed status reporting
+- **📊 Session Optimization**: Efficient session storage with automatic cleanup
+- **🔍 Database Indexing**: Optimized SQLite queries with proper indexing
 
 ## 🐛 Troubleshooting
 
@@ -291,16 +335,16 @@ For issues and questions:
 ## 🔄 Changelog
 
 ### v2.0.0 (Current)
-- ✅ Upgraded to Node.js 22 LTS
-- ✅ Added comprehensive security hardening
-- ✅ Implemented in-memory caching with TTL
-- ✅ Added health monitoring and status endpoints
-- ✅ Enhanced error handling with retry logic
-- ✅ Added automated testing suite
-- ✅ Improved Docker configuration with health checks
-- ✅ Added development tools (ESLint, Prettier)
-- ✅ Enhanced frontend with modern UI
-- ✅ Added comprehensive documentation
+- ✅ **🔐 Enterprise Authentication**: Multi-user login system with role-based access
+- ✅ **🛡️ Security Hardening**: Rate limiting, CSRF protection, account lockout, audit logging
+- ✅ **📊 User Management**: Admin panel for user creation, modification, and deletion
+- ✅ **🔍 Security Monitoring**: Comprehensive audit logs and security statistics
+- ✅ **⚡ Session Management**: Secure session handling with timeout warnings
+- ✅ **🔒 Password Security**: Strong password requirements with bcrypt hashing
+- ✅ **📈 Performance Optimization**: Enhanced caching and database indexing
+- ✅ **🐳 Docker Security**: Non-root containers with security best practices
+- ✅ **📱 Enhanced UI**: Modern login page and user interface improvements
+- ✅ **📚 Comprehensive Documentation**: Detailed security and setup documentation
 
 ### v1.0.0 (Legacy)
 - Basic device listing functionality

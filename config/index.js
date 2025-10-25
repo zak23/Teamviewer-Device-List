@@ -41,6 +41,20 @@ const config = {
   cors: {
     origin: process.env.CORS_ORIGIN || '*',
     credentials: true
+  },
+  
+  // Authentication Configuration
+  auth: {
+    sessionSecret: process.env.SESSION_SECRET || require('../utils/security').generateSessionSecret(),
+    adminUsername: process.env.ADMIN_USERNAME || 'admin',
+    adminPassword: process.env.ADMIN_PASSWORD || 'AdminSecure2024!',
+    sessionTimeoutMinutes: parseInt(process.env.SESSION_TIMEOUT_MINUTES) || 30,
+    maxSessionAgeHours: parseInt(process.env.MAX_SESSION_AGE_HOURS) || 24,
+    secureCookies: process.env.NODE_ENV === 'production',
+    loginRateLimitAttempts: parseInt(process.env.LOGIN_RATE_LIMIT_ATTEMPTS) || 5,
+    loginRateLimitWindowMs: parseInt(process.env.LOGIN_RATE_LIMIT_WINDOW_MS) || 900000, // 15 minutes
+    accountLockoutAttempts: parseInt(process.env.ACCOUNT_LOCKOUT_ATTEMPTS) || 5,
+    accountLockoutDurationMinutes: parseInt(process.env.ACCOUNT_LOCKOUT_DURATION_MINUTES) || 30
   }
 };
 

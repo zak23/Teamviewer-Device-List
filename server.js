@@ -13,6 +13,15 @@ require('dotenv').config();
 
 const { config, validateConfig } = require('./config');
 const TeamViewerService = require('./services/teamviewer');
+const authRoutes = require('./routes/auth');
+const { 
+  createSessionConfig, 
+  requireAuth, 
+  csrfProtection, 
+  initCSRFToken, 
+  securityHeaders 
+} = require('./middleware/auth');
+const { createInitialAdmin } = require('./database/init');
 
 // Initialize logger
 const logger = pino({
@@ -43,6 +52,16 @@ const port = config.port;
 
 // Initialize TeamViewer service
 const teamViewerService = new TeamViewerService();
+
+// Session configuration
+const sessionConfig = createSessionConfig(config);
+app.use(sessionConfig);
+
+// Initialize CSRF token middleware
+app.use(initCSRFToken);
+
+// Security headers middleware
+app.use(securityHeaders);
 
 // In-memory cache for devices
 let deviceCache = {
@@ -135,8 +154,23 @@ app.use((req, res, next) => {
   next();
 });
 
+// Parse JSON bodies
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// Authentication routes (before protection)
+app.use('/api/auth', authRoutes);
+
 // Serve static files from the 'public' directory
 app.use(express.static(path.join(__dirname, 'public')));
+
+// CSRF protection for all routes except auth and health
+app.use((req, res, next) => {
+  if (req.path.startsWith('/api/auth') || req.path === '/health') {
+    return next();
+  }
+  csrfProtection(req, res, next);
+});
 
 /**
  * Fetches devices from TeamViewer API or cache
@@ -163,7 +197,7 @@ async function fetchDevices() {
   }
 }
 
-// Health check endpoint
+// Health check endpoint (no auth required)
 app.get('/health', (req, res) => {
   res.json({
     status: 'healthy',
@@ -174,8 +208,13 @@ app.get('/health', (req, res) => {
   });
 });
 
-// API status endpoint
-app.get('/api/status', (req, res) => {
+// Login page (no auth required)
+app.get('/login', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'login.html'));
+});
+
+// API status endpoint (requires authentication)
+app.get('/api/status', requireAuth, (req, res) => {
   const cacheStatus = cache.isValid() ? 'valid' : 'expired';
   const lastFetch = deviceCache.timestamp ? new Date(deviceCache.timestamp).toISOString() : null;
   
@@ -194,8 +233,8 @@ app.get('/api/status', (req, res) => {
   });
 });
 
-// Endpoint to fetch all devices
-app.get('/api/devices', async (req, res) => {
+// Endpoint to fetch all devices (requires authentication)
+app.get('/api/devices', requireAuth, async (req, res) => {
   try {
     const devices = await fetchDevices();
     
@@ -217,8 +256,8 @@ app.get('/api/devices', async (req, res) => {
   }
 });
 
-// Manual cache refresh endpoint
-app.post('/api/refresh', async (req, res) => {
+// Manual cache refresh endpoint (requires authentication)
+app.post('/api/refresh', requireAuth, async (req, res) => {
   try {
     cache.clear();
     const devices = await fetchDevices();
@@ -237,8 +276,8 @@ app.post('/api/refresh', async (req, res) => {
   }
 });
 
-// Serve the HTML file
-app.get('/', (req, res) => {
+// Serve the HTML file (requires authentication)
+app.get('/', requireAuth, (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
@@ -272,11 +311,26 @@ process.on('SIGINT', () => {
   process.exit(0);
 });
 
+// Initialize admin user on startup
+async function initializeApp() {
+  try {
+    const bcrypt = require('bcrypt');
+    const adminPasswordHash = await bcrypt.hash(config.auth.adminPassword, 12);
+    createInitialAdmin(config.auth.adminUsername, adminPasswordHash);
+    logger.info('Application initialized successfully');
+  } catch (error) {
+    logger.error('Failed to initialize application:', error.message);
+    process.exit(1);
+  }
+}
+
 // Start the server
-const server = app.listen(port, () => {
+const server = app.listen(port, async () => {
+  await initializeApp();
   logger.info(`Server is running at http://localhost:${port}`);
   logger.info(`Environment: ${process.env.NODE_ENV || 'development'}`);
   logger.info(`Log level: ${config.logging.level}`);
+  logger.info(`Authentication enabled with admin user: ${config.auth.adminUsername}`);
 });
 
 // Handle server errors
